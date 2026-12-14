@@ -18,6 +18,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          fetch-tags: true
 
       - name: Setup MSVC x64
         uses: ilammy/msvc-dev-cmd@v1
@@ -51,9 +52,10 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         shell: pwsh
         run: |
-          $notes = git tag -l --format="%(contents)" "$env:GITHUB_REF_NAME"
+          git fetch origin "refs/tags/${env:GITHUB_REF_NAME}:refs/tags/${env:GITHUB_REF_NAME}" --force
+          $notes = git for-each-ref "refs/tags/${env:GITHUB_REF_NAME}" --format="%(contents)"
           if ([string]::IsNullOrWhiteSpace(($notes -join ""))) { $notes = "发布" }
-          [System.IO.File]::WriteAllText("dist\release_notes.md", ($notes -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
+          [System.IO.File]::WriteAllText("dist\release_notes.md", ($notes -join "`n").Trim(), (New-Object System.Text.UTF8Encoding($false)))
 
       - name: Publish GitHub Release
         if: startsWith(github.ref, 'refs/tags/v')
