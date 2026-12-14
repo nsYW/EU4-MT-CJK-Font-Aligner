@@ -1,0 +1,6 @@
+#include "resource.h"
+
+1 24 "app.manifest"
+
+IDR_ALIGN_DLL       RCDATA "..\\..\\build\\mt_tooltip_align.dll"
+IDR_ALIGN_INI       RCDATA "..\\dll\\mt_tooltip_align.ini"

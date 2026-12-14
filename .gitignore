@@ -1,0 +1,10 @@
+build/
+*.obj
+*.res
+*.pdb
+*.ilk
+*.exp
+*.lib
+*.log
+输出/
+.vs/

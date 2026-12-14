@@ -1,0 +1,27 @@
+name: Build & Test
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-win64:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Setup MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+      - name: Build & Test
+        run: .\build_all.bat
+      - name: Upload Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MT_CJK_Font_Aligner-win64
+          path: |
+            build/MT_CJK_Font_Aligner.exe
+            build/mt_tooltip_align.dll
+            src/dll/mt_tooltip_align.ini
