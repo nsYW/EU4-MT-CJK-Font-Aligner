@@ -1,27 +1,66 @@
-name: Build & Test
+name: Build & Release
 
 on:
   push:
     branches: [ main ]
+    tags: [ 'v*' ]
   pull_request:
     branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build-win64:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
       - name: Setup MSVC x64
         uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: x64
+
       - name: Build & Test
-        run: .\build_all.bat
+        shell: cmd
+        run: call build_all.bat
+
+      - name: Package Release Files
+        shell: pwsh
+        run: |
+          $stage = "dist\MT_CJK_Font_Aligner"
+          New-Item -ItemType Directory -Force "$stage" | Out-Null
+          Copy-Item "build\MT_CJK_Font_Aligner.exe" "$stage\MT_CJK_Font_Aligner.exe"
+          Copy-Item "build\mt_tooltip_align.dll"    "$stage\mt_tooltip_align.dll"
+          Copy-Item "src\dll\mt_tooltip_align.ini"  "$stage\mt_tooltip_align.ini"
+          Copy-Item "README.md","LICENSE"           "$stage\"
+          Compress-Archive -Path "$stage\*" -DestinationPath "dist\MT_CJK_Font_Aligner-win64.zip" -Force
+
       - name: Upload Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: MT_CJK_Font_Aligner-win64
           path: |
             build/MT_CJK_Font_Aligner.exe
-            build/mt_tooltip_align.dll
-            src/dll/mt_tooltip_align.ini
+            dist/MT_CJK_Font_Aligner-win64.zip
+
+      - name: Extract Tag Release Notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $notes = git tag -l --format="%(contents)" "$env:GITHUB_REF_NAME"
+          if ([string]::IsNullOrWhiteSpace(($notes -join ""))) { $notes = "发布" }
+          [System.IO.File]::WriteAllText("dist\release_notes.md", ($notes -join "`n"), (New-Object System.Text.UTF8Encoding($false)))
+
+      - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/MT_CJK_Font_Aligner.exe
+            dist/MT_CJK_Font_Aligner-win64.zip
+          body_path: dist/release_notes.md
+          generate_release_notes: false
