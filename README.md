@@ -2,6 +2,12 @@
 
 **[中文](#中文) | [日本語](#日本語) | [한국어](#한국어)**
 
+### 效果示例 / スクリーンショット / 적용 예시
+
+| 贸易域内贸易表 / 交易表 / 무역 표 | 人口统计表 / 人口表 / 인구 표 |
+| :---: | :---: |
+| ![Trade Table](docs/example_trade_table.jpg) | ![Population Table](docs/example_pop_table.jpg) |
+
 ---
 
 ## 中文
