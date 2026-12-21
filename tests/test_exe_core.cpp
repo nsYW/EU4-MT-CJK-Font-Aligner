@@ -216,7 +216,95 @@ int main() {
         assert(out_ko_dec.find("总计:") == std::string::npos); // NEVER overwritten with Chinese!
     }
 
-    // 5. Optional EU4 binary signature compatibility test via EU4_TEST_EXE env var
+    // 5. Modern M&T 3.0 pop alignment (GV51_*%, 5-col IdealSize, EliteBG, unit icons) + DXT5 non-mod4 .dds warning
+    {
+        fs::path v3_mod = tmp / L"v3_modern_mod";
+        fs::create_directories(v3_mod / L"localisation", ec);
+        fs::create_directories(v3_mod / L"interface" / L"localisation" / L"modifiers", ec);
+
+        std::string pop_v3 =
+            "\xEF\xBB\xBF"
+            "l_english:\n"
+            " Disp_Pop0_Header: \"\\n\\n\\n                      \xC2\xA3""mod_pop_SF\xC2\xA3\xC2\xA3""5px\xC2\xA3\xC2\xA3""mod_pop_RE\xC2\xA3\xC2\xA3""5px\xC2\xA3\xC2\xA3""mod_pop_TR\xC2\xA3\xC2\xA3""5px\xC2\xA3\xC2\xA3""mod_pop_BG\xC2\xA3\xC2\xA3""5px\xC2\xA3\xC2\xA3""mod_pop_NO\xC2\xA3\xC2\xA3""5px\xC2\xA3\xC2\xA3""mod_pop_CL\xC2\xA3\\n\"\n"
+            " Disp_Pop0_PopTotal: \"总计/\xC2\xA3""mod_pop_thousands_small\xC2\xA3:  [GV_SF_Total]  [GV_RE_Total]  [GV_NM_Total]  [GV_BG_Total]  [GV_NO_Total]  [GV_CL_Total]\\n\"\n"
+            " Disp_Pop0_PopRatio: \"比例/\xC2\xA3""mod_pop_percentage2\xC2\xA3:  \xC2\xA7T[GV_SF_Ratio]  [GV_RE_Ratio]  [GV_NM_Ratio]  [GV_BG_Ratio]  [GV_NO_Ratio]  [GV_CL_Ratio]\xC2\xA7!\\n\\n\"\n"
+            " Disp_Pop0_PopBirth: \"自然增长：  \xC2\xA7Y[GV_SF_Birth]  [GV_RE_Birth]  [GV_NM_Birth]  [GV_BG_Birth]  [GV_NO_Birth]  [GV_CL_Birth]\xC2\xA7!\\n\"\n"
+            " Disp_Pop0_PopIn: \"迁入：  \xC2\xA7G[GV_SF_In]  [GV_RE_In]  [GV_NM_In]  [GV_BG_In]  [GV_NO_In]  [GV_CL_In]\xC2\xA7!\\n\"\n"
+            " Disp_Pop0_PopOut: \"迁出：  \xC2\xA7R[GV_SF_Out]  [GV_RE_Out]  [GV_NM_Out]  [GV_BG_Out]  [GV_NO_Out]  [GV_CL_Out]\xC2\xA7!\\n\"\n"
+            " Disp_Pop0_Promoted: \"晋升：  \xC2\xA7Y[GV_SF_Promoted]  [GV_RE_Promoted]  [GV_NM_Promoted]  [GV_BG_Promoted]  [GV_NO_Promoted]  [GV_CL_Promoted]\xC2\xA7!\\n\"\n"
+            " Disp_Pop0_Demoted: \"降级：  \xC2\xA7Y[GV_SF_Demoted]  [GV_RE_Demoted]  [GV_NM_Demoted]  [GV_BG_Demoted]  [GV_NO_Demoted]  [GV_CL_Demoted]\xC2\xA7!\\n\"\n"
+            " Disp_Pop0_IdealSize: \"理想值：  \xC2\xA7Y[GV_Ideal_ResidentSize]  [GV_Ideal_NomadSize]  [GV_Ideal_BurgherSize]  [GV_Ideal_NobleSize]  [GV_Ideal_ClergySize]\xC2\xA7!\\n\\n\"\n"
+            " Disp_Pop0_EliteBG: \"\xC2\xA3""80px\xC2\xA3\xC2\xA3""80px\xC2\xA3\xC2\xA3""80px\xC2\xA3\xC2\xA3""42px\xC2\xA3\xC2\xA3""mod_pop_eliteBG\xC2\xA3\\n\"\n"
+            " Disp_Pop0_FoodExpec: \"粮食：  \xC2\xA7v[GV51_SF_FillFoodD]%  [GV51_RE_FillFoodD]%  [GV51_NM_FillFoodD]%  [GV51_BG_FillFoodD]%  [GV51_NO_FillFoodD]%  [GV51_CL_FillFoodD]%\xC2\xA7!\\n\"\n"
+            " Disp_Pop0_LifeExpec: \"一丁丂七  \xC2\xA7v[GV51_SF_FillLifeD]%  [GV51_RE_FillLifeD]%  [GV51_NM_FillLifeD]%  [GV51_BG_FillLifeD]%  [GV51_NO_FillLifeD]%  [GV51_CL_FillLifeD]%\xC2\xA7!\\n\"\n"
+            " Disp_Pop0_ComfortExpec: \"日用品：  \xC2\xA7""f[GV51_SF_FillComfortD]%  [GV51_RE_FillComfortD]%  [GV51_NM_FillComfortD]%  [GV51_BG_FillComfortD]%  [GV51_NO_FillComfortD]%  [GV51_CL_FillComfortD]%\xC2\xA7!\\n\"\n"
+            " Disp_Pop0_LuxuryExpec: \"奢侈品：  \xC2\xA7Q[GV51_SF_FillLuxuryD]%  [GV51_RE_FillLuxuryD]%  [GV51_NM_FillLuxuryD]%  [GV51_BG_FillLuxuryD]%  [GV51_NO_FillLuxuryD]%  [GV51_CL_FillLuxuryD]%\xC2\xA7!\\n\"\n"
+            " Disp_Pop0_Knowledge: \"\\n知识：  \xC2\xA7u[GV51_SF_FillKnowledgeD]%  [GV51_RE_FillKnowledgeD]%  [GV51_NM_FillKnowledgeD]%  [GV51_BG_FillKnowledgeD]%  [GV51_NO_FillKnowledgeD]%  [GV51_CL_FillKnowledgeD]%\xC2\xA7!\"\n"
+            " Disp_Pop0_Freedom: \"\\n自由度：  \xC2\xA7T[GV_SF_Freedom]\xC2\xA7!\\n注：表格中人口数据单位为千\"\n"
+            " Disp_Pop0_Header_Rural: \"\\n\\n\\n\"\n"
+            " Disp_Pop0_Header_Urban: \"\\n\\n\\n\"\n"
+            " Disp_Pop0_Header_Elite: \"[GV_Ideal_BurgherSize] [GV_Ideal_NobleSize] [GV_Ideal_ClergySize]\"\n"
+            " Disp_Pop1_Header: \"\\n\\n\\n\"\n"
+            " Disp_Pop1_EliteBG: \"\xC2\xA3""80px\xC2\xA3\xC2\xA3""mod_pop_eliteBG\xC2\xA3\\n\"\n"
+            " Disp_Pop1_Wealth: \"财富：  [GV_SF_Wealth]\"\n"
+            " Disp_Pop1_WageIncome: \"工资：  [GV_SF_IncomeProd]\"\n"
+            " Disp_Pop1_PropertyInc: \"资产：  [GV_SF_IncomePrp]\"\n"
+            " Disp_Pop1_TradeMoneyIncome: \"贸易：  [GV_SF_IncomeTradeValue]\"\n"
+            " Disp_Pop1_CorruptionInc: \"贪腐：  [GV_BG_IncomeCrpt]\"\n"
+            " Disp_Pop1_Consumption: \"消费：  [GV_SF_SpendProd]\"\n"
+            " Disp_Pop1_Investment: \"投资：  [GV_SF_SpendPrp]\"\n"
+            " Disp_Pop1_Taxes: \"所得税：  [GV_SF_SpendTax]\"\n"
+            " Disp_Pop1_TaxRate: \"税率：  [GV_SF_SpendTaxR]\"\n";
+        std::string pv_v3 =
+            "\xEF\xBB\xBF"
+            "l_english:\n"
+            " province_tab1_pop1_b_tt: \"\\n\xC2\xA3""mod_classes\xC2\xA3\\n自然增长： [GV_SF_Birth] [GV_NM_Birth]\\n迁入： [GV_SF_In] [GV_NM_In]\\n迁出： [GV_SF_Out] [GV_NM_Out]\\n晋升： [GV_SF_Promoted] [GV_NM_Promoted]\\n降级： [GV_SF_Demoted] [GV_NM_Demoted]\\n\"\n"
+            " province_tab1_pop1_d_tt: \"\\n\xC2\xA3""mod_classes\xC2\xA3\\n粮食： [GV51_SF_FillFoodD]% [GV51_NM_FillFoodD]%\\n必需品： [GV51_SF_FillLifeD]% [GV51_NM_FillLifeD]%\\n日用品： [GV51_SF_FillComfortD]% [GV51_NM_FillComfortD]%\\n奢侈品： [GV51_SF_FillLuxuryD]% [GV51_NM_FillLuxuryD]%\\n\"\n"
+            " province_tab1_pop2_b_tt: \"\\n\xC2\xA3""mod_classes\xC2\xA3\\n自然增长： [GV_RE_Birth]\\n迁入： [GV_RE_In]\\n\"\n"
+            " province_tab1_pop2_d_tt: \"\\n\xC2\xA3""mod_classes\xC2\xA3\\n粮食： [GV51_RE_FillFoodD]%\\n必需品： [GV51_RE_FillLifeD]%\\n\"\n";
+        assert(mt_core::WriteFileBytes((v3_mod / L"localisation" / L"SYS-Disp_Pop_l_english.yml").wstring(), pop_v3));
+        assert(mt_core::WriteFileBytes((v3_mod / L"localisation" / L"000_Province_View_l_english.yml").wstring(), pv_v3));
+
+        assert(mt_core::WriteFileBytes((v3_mod / L"interface" / L"localisation.gfx").wstring(),
+            "spriteTypes = { spriteType = { name = \"GFX_mod_pop_SF\" texturefile = \"interface/localisation/modifiers/mod_pop_SF.png\" } }\n"));
+        assert(mt_core::WriteFileBytes((v3_mod / L"interface" / L"localisation" / L"modifiers" / L"mod_pop_SF.png").wstring(), "PNG"));
+        std::string fake_dxt5(128, '\0');
+        fake_dxt5[0] = 'D'; fake_dxt5[1] = 'D'; fake_dxt5[2] = 'S'; fake_dxt5[3] = ' ';
+        fake_dxt5[16] = 61;
+        fake_dxt5[84] = 'D'; fake_dxt5[85] = 'X'; fake_dxt5[86] = 'T'; fake_dxt5[87] = '5';
+        assert(mt_core::WriteFileBytes((v3_mod / L"interface" / L"localisation" / L"modifiers" / L"mod_pop_SF.dds").wstring(), fake_dxt5));
+
+        mt_core::GenerateOptions opt_v3;
+        opt_v3.fnt_path = (tmp / L"fonts" / L"zh_std.fnt").wstring();
+        opt_v3.out_dir = (tmp / L"out_v3").wstring();
+        opt_v3.user_yml_src = v3_mod.wstring();
+        opt_v3.sync_gfx = false;
+        auto rep_v3 = mt_core::GenerateAlignedMod(opt_v3);
+        printf("[v3-pop+dxt5 ] ok=%d err=%dpx aligned=%d dxt5_warn=%d\n",
+               rep_v3.ok ? 1 : 0, rep_v3.max_err_px, rep_v3.user_ymls_aligned, rep_v3.dxt5_dds_warnings);
+        assert(rep_v3.ok && rep_v3.max_err_px == 0 && rep_v3.user_ymls_aligned == 2);
+        assert(rep_v3.dxt5_dds_warnings == 1);
+        assert(rep_v3.log.find("mod_pop_SF.dds (61px->64px)") != std::string::npos);
+
+        std::string out_pop, out_pv;
+        assert(mt_core::ReadFileBytes((fs::path(opt_v3.out_dir) / L"localisation" / L"SYS-Disp_Pop_l_english.yml").wstring(), out_pop));
+        assert(mt_core::ReadFileBytes((fs::path(opt_v3.out_dir) / L"localisation" / L"000_Province_View_l_english.yml").wstring(), out_pv));
+        assert(out_pop.find("[GV51_SF_FillFoodD]%") != std::string::npos);
+        assert(out_pop.find("[GV_Ideal_NobleSize]") != std::string::npos);
+        assert(out_pop.find("mod_pop_percentage1") != std::string::npos);
+        assert(out_pop.find("mod_pop_thousands") != std::string::npos);
+        assert(out_pop.find("mod_pop_needs") != std::string::npos);
+        assert(out_pop.find("mod_pop_income") != std::string::npos);
+        assert(out_pop.find("mod_pop_spending") != std::string::npos);
+        assert(out_pop.find("注：表格中人口数据单位为千") != std::string::npos);
+        // For d=7px + cjk=14px: p1_lead=96, pitch=66 -> EliteBG at 96+198-4=290 = 80+80+80+50
+        assert(out_pop.find("Disp_Pop0_EliteBG: \"\xC2\xA3""80px\xC2\xA3\xC2\xA3""80px\xC2\xA3\xC2\xA3""80px\xC2\xA3\xC2\xA3""50px\xC2\xA3\xC2\xA3""mod_pop_eliteBG\xC2\xA3\\n\"") != std::string::npos);
+        assert(out_pv.find("[GV51_SF_FillFoodD]%") != std::string::npos);
+        assert(out_pv.find("mod_pop_thousands") != std::string::npos);
+        assert(out_pv.find("mod_pop_percentage1") != std::string::npos);
+    }
+
+    // 6. Optional EU4 binary signature compatibility test via EU4_TEST_EXE env var
     {
         char* env_exe = nullptr;
         size_t env_len = 0;

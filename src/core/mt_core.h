@@ -113,6 +113,7 @@ struct GenerateReport {
     int gui_files_changed = 0;
     int gui_replacements = 0;
     int deployed_files = 0;
+    int dxt5_dds_warnings = 0;
     std::string log;
     std::string error;
 };

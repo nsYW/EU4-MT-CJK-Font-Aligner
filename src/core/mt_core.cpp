@@ -167,8 +167,10 @@ const std::unordered_map<std::string, int>& DefaultSpriteWidths() {
         {"trade_timber_small", 16},
         {"mod_classes", 61}, {"mod_pop_SF", 61}, {"mod_pop_RE", 61}, {"mod_pop_TR", 61},
         {"mod_pop_BG", 61}, {"mod_pop_NO", 61}, {"mod_pop_CL", 61},
-        {"mod_pop_needs", 28}, {"mod_pop_thousands_small", 14}, {"mod_pop_thousands", 14},
-        {"mod_pop_percentage2", 14}, {"mod_pop_income", 14}, {"mod_pop_spending", 14},
+        {"mod_pop_needs", 28}, {"mod_pop_thousands_small", 27}, {"mod_pop_thousands", 25},
+        {"mod_pop_percentage2", 27}, {"mod_pop_percentage1", 25},
+        {"mod_pop_income", 25}, {"mod_pop_spending", 25}, {"mod_pop_eliteBG", 195},
+        {"mod_sub_total", 170}, {"mod_sub_rural", 170}, {"mod_sub_urban", 170}, {"mod_sub_elite", 170},
         {"mod_infra_rural", 88}, {"mod_infra_city", 88}, {"mod_infra_sea", 88},
         {"mod_sub_total", 88}, {"mod_sub_resources", 88}, {"mod_sub_districts", 88},
     };
@@ -1199,29 +1201,58 @@ int AlignDispTrade(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostring
 int AlignSysDispPop(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostringstream& log) {
     const std::string P = "\xC2\xA3";
     const std::string S = "\xC2\xA7";
+    constexpr int kColRightOff = 57; // gold divider bar sits at x=59..60 inside 61px portrait; 57 leaves clean 2px margin
     int w_4_3 = fm.GvWidth(4, 3, true);
     int w_4_2 = fm.GvWidth(4, 2, true);
     int w_3_1_pct = fm.GvWidth(3, 1, true) + fm.pct;
     int w_4_1_pct = fm.GvWidth(4, 1, true) + fm.pct;
+    int w_5_1_pct = fm.GvWidth(5, 1, true) + fm.pct;
     int w_4_1 = fm.GvWidth(4, 1, true);
     int w_6_1 = fm.GvWidth(6, 1, true);
 
-    int max_slot = std::max({w_4_3, w_4_2, w_3_1_pct, w_4_1_pct, w_4_1});
+    auto key_has = [&](const char* key, const char* substr) -> bool {
+        auto it = doc.kv.find(key);
+        return it != doc.kv.end() && it->second.val.find(substr) != std::string::npos;
+    };
+    bool use_gv51 = key_has("Disp_Pop0_FoodExpec", "[GV51_") ||
+                    key_has("Disp_Pop0_LifeExpec", "[GV51_") ||
+                    key_has("Disp_Pop0_ComfortExpec", "[GV51_") ||
+                    key_has("Disp_Pop0_LuxuryExpec", "[GV51_") ||
+                    key_has("Disp_Pop0_Knowledge", "[GV51_");
+    bool has_5col_ideal = key_has("Disp_Pop0_IdealSize", "GV_Ideal_NobleSize") ||
+                          key_has("Disp_Pop0_IdealSize", "GV_Ideal_ClergySize");
+    bool has_3col_elite_ideal = key_has("Disp_Pop0_Header_Elite", "GV_Ideal_NobleSize") ||
+                                key_has("Disp_Pop0_Header_Elite", "GV_Ideal_ClergySize");
+
+    int max_slot = use_gv51
+        ? std::max({w_4_3, w_4_2, w_5_1_pct, w_4_1})
+        : std::max({w_4_3, w_4_2, w_3_1_pct, w_4_1_pct, w_4_1});
     int pgap = std::max(5, max_slot + 2 - 61);
     int pitch = 61 + pgap;
 
     auto calc_lead = [&](int base_lead, const std::vector<std::pair<std::string, int>>& lbls) {
         int lead = base_lead;
         for (const auto& [lbl, pre] : lbls) {
-            int need = pre + fm.MeasureUtf8(lbl) + 6 + max_slot - 54;
+            int need = pre + fm.MeasureUtf8(lbl) + 6 + max_slot - kColRightOff;
             lead = std::max(lead, need);
         }
         return lead;
     };
 
+    // Strip embedded unit sprites like "/£mod_pop_thousands_small£" from labels so icons are placed cleanly on the right
+    auto strip_unit_sprite = [&](std::string lbl, const std::string& sprite_name) -> std::string {
+        std::string tok = P + sprite_name + P;
+        size_t pos = lbl.find(tok);
+        if (pos == std::string::npos) return lbl;
+        size_t del_start = pos;
+        if (del_start > 0 && lbl[del_start - 1] == '/') --del_start;
+        lbl.erase(del_start, (pos + tok.size()) - del_start);
+        return TrimOuterSpacesAndSpacers(lbl);
+    };
+
     // Extract user's own translated labels from the input document (works for CN / JP / KR / EN!)
-    std::string l_total   = ExtractKeyLabel(doc, "Disp_Pop0_PopTotal",   "Total:");
-    std::string l_ratio   = ExtractKeyLabel(doc, "Disp_Pop0_PopRatio",   "Ratio:");
+    std::string l_total   = strip_unit_sprite(ExtractKeyLabel(doc, "Disp_Pop0_PopTotal",   "Total:"), "mod_pop_thousands_small");
+    std::string l_ratio   = strip_unit_sprite(ExtractKeyLabel(doc, "Disp_Pop0_PopRatio",   "Ratio:"), "mod_pop_percentage2");
     std::string l_birth   = ExtractKeyLabel(doc, "Disp_Pop0_PopBirth",   "Growth:");
     std::string l_in      = ExtractKeyLabel(doc, "Disp_Pop0_PopIn",      "In:");
     std::string l_out     = ExtractKeyLabel(doc, "Disp_Pop0_PopOut",     "Out:");
@@ -1236,18 +1267,33 @@ int AlignSysDispPop(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostrin
     std::string l_freedom = ExtractKeyLabel(doc, "Disp_Pop0_Freedom",    "Freedom:");
     std::string l_dole    = ExtractKeyLabel(doc, "Disp_Pop0_GrainDole",  "Grain Dole:");
 
+    // Preserve any trailing footer note on Disp_Pop0_Freedom (e.g. "\nNote: ...")
+    std::string freedom_suffix = "\\n";
+    if (auto it = doc.kv.find("Disp_Pop0_Freedom"); it != doc.kv.end()) {
+        size_t pos = it->second.val.find("[GV_SF_Freedom]");
+        if (pos != std::string::npos) {
+            size_t tail = pos + 15;
+            if (it->second.val.compare(tail, 3, S + "!") == 0) tail += 3;
+            std::string extra = it->second.val.substr(tail);
+            if (!extra.empty() && extra != "\\n") freedom_suffix = extra;
+        }
+    }
+
     int p1_lead = calc_lead(88, {
         {l_total,0},{l_ratio,0},{l_birth,0},{l_in,0},{l_out,0},{l_promo,0},{l_demo,0},
         {l_ideal,0},{l_food,28},{l_life,28},{l_comfort,28},{l_luxury,28},{l_know,0},{l_freedom,0},{l_dole,0}
     });
     std::vector<int> p1_r;
-    for (int k = 0; k < 6; ++k) p1_r.push_back(p1_lead + 61 - 7 + k * pitch);
+    for (int k = 0; k < 6; ++k) p1_r.push_back(p1_lead + kColRightOff + k * pitch);
 
     doc.Set("Disp_Pop0_Header",
             "\\n\\n\\n" + MakeSpacer(p1_lead) +
             P+"mod_pop_SF"+P + MakeSpacer(pgap) + P+"mod_pop_RE"+P + MakeSpacer(pgap) +
             P+"mod_pop_TR"+P + MakeSpacer(pgap) + P+"mod_pop_BG"+P + MakeSpacer(pgap) +
             P+"mod_pop_NO"+P + MakeSpacer(pgap) + P+"mod_pop_CL"+P + "\\n");
+    if (doc.kv.count("Disp_Pop0_EliteBG")) {
+        doc.Set("Disp_Pop0_EliteBG", MakeSpacer(p1_lead + 3 * pitch - 4) + P+"mod_pop_eliteBG"+P + "\\n");
+    }
 
     struct Item { int col; std::string c_open, gv, pct_s, c_close; int sw; };
     int max_err = 0;
@@ -1271,10 +1317,10 @@ int AlignSysDispPop(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostrin
     };
 
     const char* cls[6] = {"SF", "RE", "NM", "BG", "NO", "CL"};
-    auto make6 = [&](const std::string& pfx, const std::string& col_c, const std::string& pct_s, int sw) {
+    auto make6 = [&](const std::string& pfx, const std::string& col_c, const std::string& pct_s, int sw, const std::string& gvp = "GV") {
         std::vector<Item> v;
         for (int i = 0; i < 6; ++i) {
-            v.push_back({i, (i==0 && !col_c.empty()) ? col_c : "", "[GV_" + std::string(cls[i]) + "_" + pfx + "]",
+            v.push_back({i, (i==0 && !col_c.empty()) ? col_c : "", "[" + gvp + "_" + std::string(cls[i]) + "_" + pfx + "]",
                          pct_s, (i==5 && !col_c.empty()) ? (S+"!") : "", sw});
         }
         return v;
@@ -1283,10 +1329,10 @@ int AlignSysDispPop(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostrin
     doc.Set("Disp_Pop0_PopTotal", build_row(l_total, {
         {0,"","[MT_GV_SF_Total]","","",w_4_3},{1,"","[MT_GV_RE_Total]","","",w_4_3},{2,"","[MT_GV_NM_Total]","","",w_4_3},
         {3,"","[MT_GV_BG_Total]","","",w_4_3},{4,"","[MT_GV_NO_Total]","","",w_4_3},{5,"","[MT_GV_CL_Total]","","",w_4_3},
-    }, p1_r, MakeSpacer(4)+P+"mod_pop_thousands_small"+P+"\\n"));
-    doc.Set("Disp_Pop0_PopRatio", build_row(l_ratio, make6("Ratio", S+"T", "", w_4_2), p1_r, MakeSpacer(4)+P+"mod_pop_percentage2"+P+"\\n\\n"));
+    }, p1_r, MakeSpacer(6)+P+"mod_pop_thousands_small"+P+"\\n"));
+    doc.Set("Disp_Pop0_PopRatio", build_row(l_ratio, make6("Ratio", S+"T", "", w_4_2), p1_r, MakeSpacer(6)+P+"mod_pop_percentage2"+P+"\\n\\n"));
     doc.Set("Disp_Pop0_PopBirth", build_row(l_birth, make6("Birth", S+"Y", "", w_4_3), p1_r, "\\n"));
-    doc.Set("Disp_Pop0_PopIn",    build_row(l_in,    make6("In", S+"G", "", w_4_3), p1_r, P+"mod_pop_thousands"+P+"\\n"));
+    doc.Set("Disp_Pop0_PopIn",    build_row(l_in,    make6("In", S+"G", "", w_4_3), p1_r, MakeSpacer(6)+P+"mod_pop_thousands"+P+"\\n"));
     doc.Set("Disp_Pop0_PopOut",   build_row(l_out,   make6("Out", S+"R", "", w_4_3), p1_r, "\\n"));
     doc.Set("Disp_Pop0_Promoted", build_row(l_promo, {
         {0,S+"R","[GV_SF_Promoted]","","",w_4_3},{1,"","[GV_RE_Promoted]","","",w_4_3},{2,"","[GV_NM_Promoted]","",S+"!",w_4_3},
@@ -1296,44 +1342,58 @@ int AlignSysDispPop(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostrin
         {0,S+"G","[GV_SF_Demoted]","","",w_4_3},{1,"","[GV_RE_Demoted]","","",w_4_3},{2,"","[GV_NM_Demoted]","",S+"!",w_4_3},
         {3,S+"R","[GV_BG_Demoted]","","",w_4_3},{4,"","[GV_NO_Demoted]","","",w_4_3},{5,"","[GV_CL_Demoted]","",S+"!",w_4_3},
     }, p1_r, "\\n"));
-    doc.Set("Disp_Pop0_IdealSize", build_row(l_ideal, {
-        {1,S+"Y","[GV_Ideal_ResidentSize]","","",w_4_3},{2,"","[GV_Ideal_NomadSize]","","",w_4_3},{3,"","[MT_GV_Ideal_BurgherSize]","",S+"!",w_4_3},
-    }, p1_r, "\\n\\n"));
+    if (has_5col_ideal) {
+        doc.Set("Disp_Pop0_IdealSize", build_row(l_ideal, {
+            {1,S+"Y","[GV_Ideal_ResidentSize]","","",w_4_3},{2,"","[GV_Ideal_NomadSize]","","",w_4_3},
+            {3,"","[MT_GV_Ideal_BurgherSize]","","",w_4_3},{4,"","[GV_Ideal_NobleSize]","","",w_4_3},
+            {5,"","[GV_Ideal_ClergySize]","",S+"!",w_4_3},
+        }, p1_r, "\\n\\n"));
+    } else {
+        doc.Set("Disp_Pop0_IdealSize", build_row(l_ideal, {
+            {1,S+"Y","[GV_Ideal_ResidentSize]","","",w_4_3},{2,"","[GV_Ideal_NomadSize]","","",w_4_3},{3,"","[MT_GV_Ideal_BurgherSize]","",S+"!",w_4_3},
+        }, p1_r, "\\n\\n"));
+    }
 
     std::string ni = MakeSpacer(28);
-    doc.Set("Disp_Pop0_FoodExpec",    build_row(ni+l_food, make6("FillFoodD", S+"v", "%", w_3_1_pct), p1_r, "\\n"));
-    doc.Set("Disp_Pop0_LifeExpec",    build_row(P+"mod_pop_needs"+P+l_life, make6("FillLifeD", S+"v", "%", w_4_1_pct), p1_r, "\\n"));
-    doc.Set("Disp_Pop0_ComfortExpec", build_row(ni+l_comfort, make6("FillComfortD", S+"f", "%", w_4_1_pct), p1_r, "\\n"));
-    doc.Set("Disp_Pop0_LuxuryExpec",  build_row(ni+l_luxury, make6("FillLuxuryD", S+"Q", "%", w_4_1_pct), p1_r, "\\n"));
-    doc.Set("Disp_Pop0_Knowledge",    build_row(l_know, make6("FillKnowledgeD", S+"u", "%", w_4_1_pct), p1_r, "", "\\n"));
-    doc.Set("Disp_Pop0_Freedom",      build_row(l_freedom, {{0,S+"T","[GV_SF_Freedom]","",S+"!",w_4_2}}, p1_r, "\\n", "\\n"));
+    const std::string gvp_need = use_gv51 ? "GV51" : "GV";
+    const int w_food_need = use_gv51 ? w_5_1_pct : w_3_1_pct;
+    const int w_other_need = use_gv51 ? w_5_1_pct : w_4_1_pct;
+    doc.Set("Disp_Pop0_FoodExpec",    build_row(ni+l_food, make6("FillFoodD", S+"v", "%", w_food_need, gvp_need), p1_r, "\\n"));
+    doc.Set("Disp_Pop0_LifeExpec",    build_row(P+"mod_pop_needs"+P+l_life, make6("FillLifeD", S+"v", "%", w_other_need, gvp_need), p1_r, MakeSpacer(6)+P+"mod_pop_percentage1"+P+"\\n"));
+    doc.Set("Disp_Pop0_ComfortExpec", build_row(ni+l_comfort, make6("FillComfortD", S+"f", "%", w_other_need, gvp_need), p1_r, "\\n"));
+    doc.Set("Disp_Pop0_LuxuryExpec",  build_row(ni+l_luxury, make6("FillLuxuryD", S+"Q", "%", w_other_need, gvp_need), p1_r, "\\n"));
+    doc.Set("Disp_Pop0_Knowledge",    build_row(l_know, make6("FillKnowledgeD", S+"u", "%", w_other_need, gvp_need), p1_r, "", "\\n"));
+    doc.Set("Disp_Pop0_Freedom",      build_row(l_freedom, {{0,S+"T","[GV_SF_Freedom]","",S+"!",w_4_2}}, p1_r, freedom_suffix, "\\n"));
     if (doc.kv.count("Disp_Pop0_GrainDole") && w_6_1 + 2 <= pitch) {
         doc.Set("Disp_Pop0_GrainDole", build_row(l_dole, make6("DoleD", "", "", w_6_1), p1_r, ""));
     }
 
     // Sub-headers
     int rgap = std::max(10, w_4_3 + 4 - 61);
-    std::vector<int> rr = {p1_lead + 54, p1_lead + 61 + rgap + 54};
+    std::vector<int> rr = {p1_lead + kColRightOff, p1_lead + 61 + rgap + kColRightOff};
     doc.Set("Disp_Pop0_Header_Rural",
         "\\n\\n\\n" + MakeSpacer(p1_lead) + P+"mod_pop_SF"+P + MakeSpacer(rgap) + P+"mod_pop_TR"+P + MakeSpacer(5) + "\\n"
-        + build_row(l_total,   {{0,"","[MT_GV_SF_Total]","","",w_4_3},{1,"","[MT_GV_NM_Total]","","",w_4_3}}, rr, MakeSpacer(4)+P+"mod_pop_thousands_small"+P+"\\n")
-        + build_row(l_ratio,   {{0,S+"T","[GV_SF_Ratio]","","",w_4_2},{1,"","[GV_NM_Ratio]","",S+"!",w_4_2}}, rr, MakeSpacer(4)+P+"mod_pop_percentage2"+P+"\\n")
+        + build_row(l_total,   {{0,"","[MT_GV_SF_Total]","","",w_4_3},{1,"","[MT_GV_NM_Total]","","",w_4_3}}, rr, MakeSpacer(6)+P+"mod_pop_thousands_small"+P+"\\n")
+        + build_row(l_ratio,   {{0,S+"T","[GV_SF_Ratio]","","",w_4_2},{1,"","[GV_NM_Ratio]","",S+"!",w_4_2}}, rr, MakeSpacer(6)+P+"mod_pop_percentage2"+P+"\\n")
         + build_row(l_freedom, {{0,S+"T","[GV_SF_Freedom]","",S+"!",w_4_2}}, rr, "\\n\\n")
-        + build_row(l_ideal,   {{1,S+"Y","[GV_Ideal_NomadSize]","",S+"!",w_4_3}}, rr, MakeSpacer(4)+P+"mod_pop_thousands_small"+P));
+        + build_row(l_ideal,   {{1,S+"Y","[GV_Ideal_NomadSize]","",S+"!",w_4_3}}, rr, MakeSpacer(6)+P+"mod_pop_thousands_small"+P));
 
-    std::vector<int> ur = {p1_lead + 54};
+    std::vector<int> ur = {p1_lead + kColRightOff};
     doc.Set("Disp_Pop0_Header_Urban",
         "\\n\\n\\n" + MakeSpacer(p1_lead) + P+"mod_pop_RE"+P + MakeSpacer(5) + "\\n"
-        + build_row(l_total, {{0,"","[MT_GV_RE_Total]","","",w_4_3}}, ur, MakeSpacer(4)+P+"mod_pop_thousands_small"+P+"\\n")
-        + build_row(l_ratio, {{0,S+"T","[GV_RE_Ratio]","",S+"!",w_4_2}}, ur, MakeSpacer(4)+P+"mod_pop_percentage2"+P+"\\n\\n")
-        + build_row(l_ideal, {{0,S+"Y","[GV_Ideal_ResidentSize]","",S+"!",w_4_3}}, ur, MakeSpacer(4)+P+"mod_pop_thousands_small"+P));
+        + build_row(l_total, {{0,"","[MT_GV_RE_Total]","","",w_4_3}}, ur, MakeSpacer(6)+P+"mod_pop_thousands_small"+P+"\\n")
+        + build_row(l_ratio, {{0,S+"T","[GV_RE_Ratio]","",S+"!",w_4_2}}, ur, MakeSpacer(6)+P+"mod_pop_percentage2"+P+"\\n\\n")
+        + build_row(l_ideal, {{0,S+"Y","[GV_Ideal_ResidentSize]","",S+"!",w_4_3}}, ur, MakeSpacer(6)+P+"mod_pop_thousands_small"+P));
 
-    std::vector<int> er = {p1_lead + 54, p1_lead + 54 + pitch, p1_lead + 54 + 2*pitch};
+    std::vector<int> er = {p1_lead + kColRightOff, p1_lead + kColRightOff + pitch, p1_lead + kColRightOff + 2*pitch};
+    std::string elite_ideal_row = has_3col_elite_ideal
+        ? build_row(l_ideal, {{0,S+"Y","[MT_GV_Ideal_BurgherSize]","","",w_4_3},{1,"","[GV_Ideal_NobleSize]","","",w_4_3},{2,"","[GV_Ideal_ClergySize]","",S+"!",w_4_3}}, er, MakeSpacer(6)+P+"mod_pop_thousands_small"+P)
+        : build_row(l_ideal, {{0,S+"Y","[MT_GV_Ideal_BurgherSize]","",S+"!",w_4_3}}, er, MakeSpacer(2*pitch + 6)+P+"mod_pop_thousands_small"+P);
     doc.Set("Disp_Pop0_Header_Elite",
         "\\n\\n\\n" + MakeSpacer(p1_lead) + P+"mod_pop_BG"+P + MakeSpacer(pgap) + P+"mod_pop_NO"+P + MakeSpacer(pgap) + P+"mod_pop_CL"+P + MakeSpacer(5) + "\\n\\n"
-        + build_row(l_total, {{0,"","[MT_GV_BG_Total]","","",w_4_3},{1,"","[MT_GV_NO_Total]","","",w_4_3},{2,"","[MT_GV_CL_Total]","","",w_4_3}}, er, MakeSpacer(4)+P+"mod_pop_thousands_small"+P+"\\n")
-        + build_row(l_ratio, {{0,S+"T","[GV_BG_Ratio]","","",w_4_2},{1,"","[GV_NO_Ratio]","","",w_4_2},{2,"","[GV_CL_Ratio]","",S+"!",w_4_2}}, er, MakeSpacer(4)+P+"mod_pop_percentage2"+P+"\\n\\n")
-        + build_row(l_ideal, {{0,S+"Y","[MT_GV_Ideal_BurgherSize]","",S+"!",w_4_3}}, er, MakeSpacer(2*pitch + 4)+P+"mod_pop_thousands_small"+P));
+        + build_row(l_total, {{0,"","[MT_GV_BG_Total]","","",w_4_3},{1,"","[MT_GV_NO_Total]","","",w_4_3},{2,"","[MT_GV_CL_Total]","","",w_4_3}}, er, MakeSpacer(6)+P+"mod_pop_thousands_small"+P+"\\n")
+        + build_row(l_ratio, {{0,S+"T","[GV_BG_Ratio]","","",w_4_2},{1,"","[GV_NO_Ratio]","","",w_4_2},{2,"","[GV_CL_Ratio]","",S+"!",w_4_2}}, er, MakeSpacer(6)+P+"mod_pop_percentage2"+P+"\\n\\n")
+        + elite_ideal_row);
 
     // Page 2 (Disp_Pop1_*)
     std::string l_wealth = ExtractKeyLabel(doc, "Disp_Pop1_Wealth",           "Wealth:");
@@ -1350,13 +1410,16 @@ int AlignSysDispPop(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostrin
         {l_wealth,0},{l_wage,0},{l_prp,0},{l_trade,0},{l_crpt,0},{l_cons,0},{l_inv,0},{l_tax,0},{l_taxr,0}
     });
     std::vector<int> p2_r;
-    for (int k = 0; k < 6; ++k) p2_r.push_back(p2_lead + 61 - 7 + k * pitch);
+    for (int k = 0; k < 6; ++k) p2_r.push_back(p2_lead + kColRightOff + k * pitch);
 
     doc.Set("Disp_Pop1_Header",
             "\\n\\n\\n" + MakeSpacer(p2_lead) +
             P+"mod_pop_SF"+P + MakeSpacer(pgap) + P+"mod_pop_RE"+P + MakeSpacer(pgap) +
             P+"mod_pop_TR"+P + MakeSpacer(pgap) + P+"mod_pop_BG"+P + MakeSpacer(pgap) +
             P+"mod_pop_NO"+P + MakeSpacer(pgap) + P+"mod_pop_CL"+P + "\\n");
+    if (doc.kv.count("Disp_Pop1_EliteBG")) {
+        doc.Set("Disp_Pop1_EliteBG", MakeSpacer(p2_lead + 3 * pitch - 4) + P+"mod_pop_eliteBG"+P + "\\n");
+    }
 
     auto make6_each = [&](const std::vector<std::string>& vars, const std::string& col_c, int sw) {
         std::vector<Item> v;
@@ -1370,11 +1433,11 @@ int AlignSysDispPop(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostrin
     };
 
     doc.Set("Disp_Pop1_Wealth",           build_row(l_wealth, make6_each(vars6("Wealth"), S+"v", w_4_3), p2_r, "\\n"));
-    doc.Set("Disp_Pop1_WageIncome",       build_row(l_wage,   make6_each(vars6("IncomeProd"), S+"G", w_4_3), p2_r, P+"mod_pop_income"+P+"\\n", "\\n"));
+    doc.Set("Disp_Pop1_WageIncome",       build_row(l_wage,   make6_each(vars6("IncomeProd"), S+"G", w_4_3), p2_r, MakeSpacer(6)+P+"mod_pop_income"+P+"\\n", "\\n"));
     doc.Set("Disp_Pop1_PropertyInc",      build_row(l_prp,    make6_each(vars6("IncomePrp"), S+"G", w_4_3), p2_r, "\\n"));
-    doc.Set("Disp_Pop1_TradeMoneyIncome", build_row(l_trade,  make6_each(vars6("IncomeTradeValue"), S+"G", w_4_3), p2_r, P+"mod_pop_income"+P+"\\n", "\\n"));
+    doc.Set("Disp_Pop1_TradeMoneyIncome", build_row(l_trade,  make6_each(vars6("IncomeTradeValue"), S+"G", w_4_3), p2_r, MakeSpacer(6)+P+"mod_pop_income"+P+"\\n", "\\n"));
     doc.Set("Disp_Pop1_Consumption",      build_row(l_cons,   make6_each(vars6("SpendProd"), S+"R", w_4_3), p2_r, "\\n"));
-    doc.Set("Disp_Pop1_Investment",       build_row(l_inv,    make6_each(vars6("SpendPrp"), S+"R", w_4_3), p2_r, MakeSpacer(4)+P+"mod_pop_spending"+P+"\\n"));
+    doc.Set("Disp_Pop1_Investment",       build_row(l_inv,    make6_each(vars6("SpendPrp"), S+"R", w_4_3), p2_r, MakeSpacer(6)+P+"mod_pop_spending"+P+"\\n"));
     doc.Set("Disp_Pop1_Taxes",            build_row(l_tax,    make6_each({"GV_SF_SpendTax","GV_RE_SpendTax","GV_NM_SpendTax","GV_TaxD_BGObligations","GV_TaxD_ObligationsNO","GV_TaxD_CLObligations"}, S+"R", w_4_3), p2_r, "\\n", "\\n"));
     doc.Set("Disp_Pop1_TaxRate",          build_row(l_taxr,   make6_each(vars6("SpendTaxR"), S+"T", w_4_1), p2_r, ""));
     doc.Set("Disp_Pop1_CorruptionInc",    build_row(l_crpt, {
@@ -1507,10 +1570,20 @@ int AlignSysDispPrp(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostrin
 int AlignProvinceView(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostringstream& log) {
     const std::string P = "\xC2\xA3";
     const std::string S = "\xC2\xA7";
+    constexpr int kColRightOff = 57;
     int w_4_3 = fm.GvWidth(4, 3, true);
     int w_3_1_pct = fm.GvWidth(3, 1, true) + fm.pct;
     int w_4_1_pct = fm.GvWidth(4, 1, true) + fm.pct;
-    int max_slot = std::max({w_4_3, w_3_1_pct, w_4_1_pct});
+    int w_5_1_pct = fm.GvWidth(5, 1, true) + fm.pct;
+    auto key_has = [&](const char* key, const char* substr) -> bool {
+        auto it = doc.kv.find(key);
+        return it != doc.kv.end() && it->second.val.find(substr) != std::string::npos;
+    };
+    bool use_gv51 = key_has("province_tab1_pop1_d_tt", "[GV51_") ||
+                    key_has("province_tab1_pop2_d_tt", "[GV51_");
+    int max_slot = use_gv51
+        ? std::max({w_4_3, w_5_1_pct})
+        : std::max({w_4_3, w_3_1_pct, w_4_1_pct});
     int rgap = std::max(10, max_slot + 4 - 61);
     // Extract user's own translated labels from province_tab1_pop* keys (language-agnostic!)
     std::string l_birth = ExtractSublineLabelByVar(doc, "province_tab1_pop1_b_tt", "_Birth]",    "Growth:");
@@ -1527,11 +1600,14 @@ int AlignProvinceView(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostr
     for (const auto& [lb, pre] : std::vector<std::pair<std::string, int>>{
             {l_birth,0},{l_in,0},{l_out,0},{l_promo,0},{l_demo,0},
             {l_food,28},{l_life,28},{l_comf,28},{l_lux,28}}) {
-        min_lead = std::max(min_lead, pre + fm.MeasureUtf8(lb) + 6 + max_slot - 54);
+        min_lead = std::max(min_lead, pre + fm.MeasureUtf8(lb) + 6 + max_slot - kColRightOff);
     }
-    std::vector<int> rr = {min_lead + 54, min_lead + 61 + rgap + 54};
-    std::vector<int> ur = {min_lead + 54};
+    std::vector<int> rr = {min_lead + kColRightOff, min_lead + 61 + rgap + kColRightOff};
+    std::vector<int> ur = {min_lead + kColRightOff};
     std::string ni = MakeSpacer(28);
+    const std::string gvp_need = use_gv51 ? "GV51" : "GV";
+    const int w_food_need = use_gv51 ? w_5_1_pct : w_3_1_pct;
+    const int w_other_need = use_gv51 ? w_5_1_pct : w_4_1_pct;
 
     int max_err = 0, rows_ok = 0, keys_ok = 0;
     struct PItem { int col; std::string co, tok, pct_s, cc; int sw; };
@@ -1554,7 +1630,7 @@ int AlignProvinceView(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostr
         doc.Set("province_tab1_pop1_b_tt",
             "\\n" + P+"mod_classes"+P + "\\n\\n\\n" + MakeSpacer(min_lead) + P+"mod_pop_SF"+P + MakeSpacer(rgap) + P+"mod_pop_TR"+P + MakeSpacer(5) + "\\n"
             + pop_row(l_birth, {{0,S+"Y","[GV_SF_Birth]","","",w_4_3},{1,"","[GV_NM_Birth]","",S+"!",w_4_3}}, rr, "\\n")
-            + pop_row(l_in,    {{0,S+"G","[GV_SF_In]","","",w_4_3},{1,"","[GV_NM_In]","",S+"!",w_4_3}}, rr, "\\n")
+            + pop_row(l_in,    {{0,S+"G","[GV_SF_In]","","",w_4_3},{1,"","[GV_NM_In]","",S+"!",w_4_3}}, rr, MakeSpacer(6)+P+"mod_pop_thousands"+P+"\\n")
             + pop_row(l_out,   {{0,S+"R","[GV_SF_Out]","","",w_4_3},{1,"","[GV_NM_Out]","",S+"!",w_4_3}}, rr, "\\n")
             + pop_row(l_promo, {{0,S+"R","[GV_SF_Promoted]","","",w_4_3},{1,"","[GV_NM_Promoted]","",S+"!",w_4_3}}, rr, "\\n")
             + pop_row(l_demo,  {{0,S+"G","[GV_SF_Demoted]","","",w_4_3},{1,"","[GV_NM_Demoted]","",S+"!",w_4_3}}, rr, "\\n"));
@@ -1563,17 +1639,17 @@ int AlignProvinceView(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostr
     if (doc.kv.count("province_tab1_pop1_d_tt")) {
         doc.Set("province_tab1_pop1_d_tt",
             "\\n" + P+"mod_classes"+P + "\\n\\n\\n" + MakeSpacer(min_lead) + P+"mod_pop_SF"+P + MakeSpacer(rgap) + P+"mod_pop_TR"+P + MakeSpacer(5) + "\\n"
-            + pop_row(ni+l_food,              {{0,S+"v","[GV_SF_FillFoodD]","%","",w_3_1_pct},{1,"","[GV_NM_FillFoodD]","%",S+"!",w_3_1_pct}}, rr, "\\n")
-            + pop_row(P+"mod_pop_needs"+P+l_life, {{0,S+"v","[GV_SF_FillLifeD]","%","",w_4_1_pct},{1,"","[GV_NM_FillLifeD]","%",S+"!",w_4_1_pct}}, rr, "\\n")
-            + pop_row(ni+l_comf,              {{0,S+"f","[GV_SF_FillComfortD]","%","",w_4_1_pct},{1,"","[GV_NM_FillComfortD]","%",S+"!",w_4_1_pct}}, rr, "\\n")
-            + pop_row(ni+l_lux,               {{0,S+"Q","[GV_SF_FillLuxuryD]","%","",w_4_1_pct},{1,"","[GV_NM_FillLuxuryD]","%",S+"!",w_4_1_pct}}, rr, "\\n"));
+            + pop_row(ni+l_food,              {{0,S+"v","["+gvp_need+"_SF_FillFoodD]","%","",w_food_need},{1,"","["+gvp_need+"_NM_FillFoodD]","%",S+"!",w_food_need}}, rr, "\\n")
+            + pop_row(P+"mod_pop_needs"+P+l_life, {{0,S+"v","["+gvp_need+"_SF_FillLifeD]","%","",w_other_need},{1,"","["+gvp_need+"_NM_FillLifeD]","%",S+"!",w_other_need}}, rr, MakeSpacer(6)+P+"mod_pop_percentage1"+P+"\\n")
+            + pop_row(ni+l_comf,              {{0,S+"f","["+gvp_need+"_SF_FillComfortD]","%","",w_other_need},{1,"","["+gvp_need+"_NM_FillComfortD]","%",S+"!",w_other_need}}, rr, "\\n")
+            + pop_row(ni+l_lux,               {{0,S+"Q","["+gvp_need+"_SF_FillLuxuryD]","%","",w_other_need},{1,"","["+gvp_need+"_NM_FillLuxuryD]","%",S+"!",w_other_need}}, rr, "\\n"));
         keys_ok++;
     }
     if (doc.kv.count("province_tab1_pop2_b_tt")) {
         doc.Set("province_tab1_pop2_b_tt",
             "\\n" + P+"mod_classes"+P + "\\n\\n\\n" + MakeSpacer(min_lead) + P+"mod_pop_RE"+P + MakeSpacer(5) + "\\n"
             + pop_row(l_birth, {{0,S+"Y","[GV_RE_Birth]","",S+"!",w_4_3}}, ur, "\\n")
-            + pop_row(l_in,    {{0,S+"G","[GV_RE_In]","",S+"!",w_4_3}}, ur, "\\n")
+            + pop_row(l_in,    {{0,S+"G","[GV_RE_In]","",S+"!",w_4_3}}, ur, MakeSpacer(6)+P+"mod_pop_thousands"+P+"\\n")
             + pop_row(l_out,   {{0,S+"R","[GV_RE_Out]","",S+"!",w_4_3}}, ur, "\\n")
             + pop_row(l_promo, {{0,S+"R","[GV_RE_Promoted]","",S+"!",w_4_3}}, ur, "\\n")
             + pop_row(l_demo,  {{0,S+"G","[GV_RE_Demoted]","",S+"!",w_4_3}}, ur, "\\n"));
@@ -1582,10 +1658,10 @@ int AlignProvinceView(YmlDoc& doc, const FontMetrics& fm, UiLang lang, std::ostr
     if (doc.kv.count("province_tab1_pop2_d_tt")) {
         doc.Set("province_tab1_pop2_d_tt",
             "\\n" + P+"mod_classes"+P + "\\n\\n\\n" + MakeSpacer(min_lead) + P+"mod_pop_RE"+P + MakeSpacer(5) + "\\n"
-            + pop_row(ni+l_food,              {{0,S+"v","[GV_RE_FillFoodD]","%",S+"!",w_3_1_pct}}, ur, "\\n")
-            + pop_row(P+"mod_pop_needs"+P+l_life, {{0,S+"v","[GV_RE_FillLifeD]","%",S+"!",w_4_1_pct}}, ur, "\\n")
-            + pop_row(ni+l_comf,              {{0,S+"f","[GV_RE_FillComfortD]","%",S+"!",w_4_1_pct}}, ur, "\\n")
-            + pop_row(ni+l_lux,               {{0,S+"Q","[GV_RE_FillLuxuryD]","%",S+"!",w_4_1_pct}}, ur, "\\n"));
+            + pop_row(ni+l_food,              {{0,S+"v","["+gvp_need+"_RE_FillFoodD]","%",S+"!",w_food_need}}, ur, "\\n")
+            + pop_row(P+"mod_pop_needs"+P+l_life, {{0,S+"v","["+gvp_need+"_RE_FillLifeD]","%",S+"!",w_other_need}}, ur, MakeSpacer(6)+P+"mod_pop_percentage1"+P+"\\n")
+            + pop_row(ni+l_comf,              {{0,S+"f","["+gvp_need+"_RE_FillComfortD]","%",S+"!",w_other_need}}, ur, "\\n")
+            + pop_row(ni+l_lux,               {{0,S+"Q","["+gvp_need+"_RE_FillLuxuryD]","%",S+"!",w_other_need}}, ur, "\\n"));
         keys_ok++;
     }
 
@@ -2406,6 +2482,97 @@ GenerateReport GenerateAlignedMod(const GenerateOptions& opt) {
         log << "  [" << CoreTr(L, "自动覆盖", "自動上書き", "자동 덮어쓰기") << "] "
             << CoreTr(L, "已覆盖 ", "対象フォルダへ ", "대상 폴더로 ") << rep.deployed_files
             << CoreTr(L, " 个修改文件到目标目录\n", " ファイルを上書きしました\n", "개 수정 파일을 덮어썼습니다\n");
+    }
+
+    // 5.5 Scan source/deploy mod folders for redundant non-mod4 DXT5 .dds copies of .png-referenced modifier icons
+    {
+        auto to_lower_ascii = [](std::string s) {
+            std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+            return s;
+        };
+        std::vector<fs::path> roots;
+        auto add_root = [&](const fs::path& p) {
+            if (p.empty()) return;
+            std::error_code rec;
+            if (!fs::is_directory(p / L"interface" / L"localisation" / L"modifiers", rec) || rec) return;
+            for (const auto& ex : roots) {
+                if (fs::equivalent(ex, p, rec) && !rec) return;
+            }
+            roots.push_back(p);
+        };
+        if (!opt.user_yml_src.empty()) {
+            fs::path sp(opt.user_yml_src);
+            add_root(sp);
+            add_root(sp.parent_path());
+            add_root(sp.parent_path().parent_path());
+        }
+        if (!opt.deploy_dir.empty()) add_root(fs::path(opt.deploy_dir));
+        if (!opt.fnt_path.empty()) {
+            fs::path fp = fs::path(opt.fnt_path).parent_path();
+            add_root(fp.parent_path().parent_path());
+        }
+
+        std::vector<std::string> bad_dds;
+        std::regex png_re(R"(interface/localisation/modifiers/([^"\r\n]+)\.png)", std::regex::icase);
+        std::regex dds_re(R"(interface/localisation/modifiers/([^"\r\n]+)\.dds)", std::regex::icase);
+        for (const auto& root : roots) {
+            std::set<std::string> png_refs, dds_refs;
+            std::error_code gec;
+            for (const auto& de : fs::directory_iterator(root / L"interface", gec)) {
+                if (gec || !de.is_regular_file(gec)) continue;
+                std::wstring ext = de.path().extension().wstring();
+                std::transform(ext.begin(), ext.end(), ext.begin(), ::towlower);
+                if (ext != L".gfx") continue;
+                std::string gtxt;
+                if (!ReadFileBytes(de.path().wstring(), gtxt)) continue;
+                for (std::sregex_iterator it(gtxt.begin(), gtxt.end(), png_re), end; it != end; ++it)
+                    png_refs.insert(to_lower_ascii((*it)[1].str()));
+                for (std::sregex_iterator it(gtxt.begin(), gtxt.end(), dds_re), end; it != end; ++it)
+                    dds_refs.insert(to_lower_ascii((*it)[1].str()));
+            }
+            fs::path mdir = root / L"interface" / L"localisation" / L"modifiers";
+            for (const auto& de : fs::directory_iterator(mdir, gec)) {
+                if (gec || !de.is_regular_file(gec)) continue;
+                std::wstring ext = de.path().extension().wstring();
+                std::transform(ext.begin(), ext.end(), ext.begin(), ::towlower);
+                if (ext != L".dds") continue;
+                std::string stem_lo = to_lower_ascii(de.path().stem().string());
+                if (!png_refs.count(stem_lo) || dds_refs.count(stem_lo)) continue;
+                fs::path sib_png = de.path();
+                sib_png.replace_extension(L".png");
+                if (!fs::is_regular_file(sib_png, gec) || gec) continue;
+                std::ifstream df(de.path(), std::ios::binary);
+                unsigned char hdr[92] = {};
+                df.read(reinterpret_cast<char*>(hdr), sizeof(hdr));
+                if (df.gcount() < 88 || std::memcmp(hdr, "DDS ", 4) != 0) continue;
+                bool is_dxt = (std::memcmp(hdr + 84, "DXT1", 4) == 0 ||
+                               std::memcmp(hdr + 84, "DXT3", 4) == 0 ||
+                               std::memcmp(hdr + 84, "DXT5", 4) == 0);
+                uint32_t w = static_cast<uint32_t>(hdr[16]) |
+                             (static_cast<uint32_t>(hdr[17]) << 8) |
+                             (static_cast<uint32_t>(hdr[18]) << 16) |
+                             (static_cast<uint32_t>(hdr[19]) << 24);
+                if (is_dxt && (w % 4 != 0)) {
+                    uint32_t rw = ((w + 3) / 4) * 4;
+                    bad_dds.push_back(de.path().filename().string() + " (" + std::to_string(w) + "px->" + std::to_string(rw) + "px)");
+                }
+            }
+        }
+        if (!bad_dds.empty()) {
+            rep.dxt5_dds_warnings = static_cast<int>(bad_dds.size());
+            log << "  [" << CoreTr(L, "警告/DXT5贴图", "警告/DXT5画像", "경고/DXT5 텍스처") << "] "
+                << CoreTr(L, "检测到 ", "検出: ", "감지됨: ") << bad_dds.size()
+                << CoreTr(L, " 个非4倍数宽度的冗余 DXT5 .dds 副本（.gfx 实际指向同名 .png），DirectX 9 会将其宽向上取整导致列渐进偏移（例如 ",
+                             " 個の4の倍数でない冗長な DXT5 .dds（.gfx は同名 .png を参照）。DX9 が幅を4px単位に切り上げ列ずれの原因になります（例: ",
+                             "개의 4배수 폭이 아닌 중복 DXT5 .dds (.gfx는 동명 .png 참조). DX9가 폭을 4px 단위로 올려 열 밀림을 유발합니다 (예: ");
+            for (size_t i = 0; i < bad_dds.size() && i < 3; ++i) {
+                if (i > 0) log << ", ";
+                log << bad_dds[i];
+            }
+            log << CoreTr(L, "）。建议删除 interface/localisation/modifiers/ 下这些冗余 .dds，让游戏加载无损 .png！\n",
+                          "）。interface/localisation/modifiers/ の冗長な .dds を削除し、無劣化 .png を読み込ませることを推奨します！\n",
+                          "). interface/localisation/modifiers/ 의 중복 .dds를 삭제해 무손실 .png를 로드하도록 권장합니다!\n");
+        }
     }
 
     rep.ok = (rep.max_err_px == 0);
