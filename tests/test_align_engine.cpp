@@ -169,6 +169,7 @@ void VerifyPopPanel(const std::string& label, const mt_align::IFontMetrics& fm) 
          + Sp("mod_pop_NO") + Sp("5px") + Sp("mod_pop_CL") + "\n";
     pop += cjk_tot + "   427.955 8.965 0.00 0.097 8.954 2.686\n";
     pop += cjk_rat + "   " + Col('T') + "95.30" + Sp("21px") + "1.90" + Sp("26px") + "0.00" + Sp("26px") + "0.00" + Sp("21px") + "1.90" + Sp("21px") + "0.50" + Col('!') + "\n";
+    pop += Sp("80px") + Sp("80px") + Sp("80px") + Sp("42px") + Sp("mod_pop_eliteBG") + "\n";
     pop += "       " + cjk_com + Col('f') + "12.8% 130.1% 0.0% 27001.0% 988.0% 1118.1%" + Col('!') + "\n";
 
     mt_align::AlignConfig cfg;
@@ -185,10 +186,23 @@ void VerifyPopPanel(const std::string& label, const mt_align::IFontMetrics& fm) 
         ls.push_back(out.substr(pos, nl - pos));
         pos = nl + 1;
     }
-    int r_hdr = mt_align::MeasureEncodedRange(ls[0], 0, ls[0].size(), fm) - 7;
+    int r_hdr = mt_align::MeasureEncodedRange(ls[0], 0, ls[0].size(), fm) - 4;
     int r_tot = mt_align::MeasureEncodedRange(ls[1], 0, ls[1].size(), fm);
     int r_rat = mt_align::MeasureEncodedRange(ls[2], 0, ls[2].size(), fm);
-    int r_com = mt_align::MeasureEncodedRange(ls[3], 0, ls[3].size(), fm);
+    int r_com = mt_align::MeasureEncodedRange(ls[4], 0, ls[4].size(), fm);
+    // Verify £mod_pop_eliteBG£ is dynamically centered under Burghers..Clergy (ls[3])!
+    size_t bg_hdr_pos = ls[0].find(Sp("mod_pop_BG"));
+    size_t re_hdr_pos = ls[0].find(Sp("mod_pop_RE"));
+    size_t sf_hdr_pos = ls[0].find(Sp("mod_pop_SF"));
+    assert(bg_hdr_pos != std::string::npos && re_hdr_pos != std::string::npos && sf_hdr_pos != std::string::npos);
+    int bg_x = mt_align::MeasureEncodedRange(ls[0], 0, bg_hdr_pos, fm);
+    int pitch_actual = mt_align::MeasureEncodedRange(ls[0], 0, re_hdr_pos, fm) - mt_align::MeasureEncodedRange(ls[0], 0, sf_hdr_pos, fm);
+    int cl_r = mt_align::MeasureEncodedRange(ls[0], 0, ls[0].size(), fm);
+    int expected_elite_x = ((bg_x - (pitch_actual - 61)) + cl_r - 195) / 2;
+    size_t eb_pos = ls[3].find(Sp("mod_pop_eliteBG"));
+    assert(eb_pos != std::string::npos);
+    int actual_elite_x = mt_align::MeasureEncodedRange(ls[3], 0, eb_pos, fm);
+    assert(actual_elite_x == expected_elite_x);
     // Also verify EU4 pre-wrapper broken sprite wrap healing: £mod_pop_thousands\n£\n -> £mod_pop_thousands£\n
     std::string broken_wrap = pop;
     broken_wrap += EncU16(0x8FC1) + EncU16(0x5165) + ":   0.000 0.000 0.000 0.000 0.000 0.000"
@@ -199,9 +213,9 @@ void VerifyPopPanel(const std::string& label, const mt_align::IFontMetrics& fm) 
     assert(healed_out.find(Sp("mod_pop_thousands") + "\n") != std::string::npos);
     assert(healed_out.find("mod_pop_thousands\n") == std::string::npos);
 
-    printf("  [DLL Pop   | %-14s] col6 right_x: hdr_target=%d tot=%d rat=%d com(w/27001%%)=%d wrap_heal=OK -> %s\n",
-           label.c_str(), r_hdr, r_tot, r_rat, r_com,
-           (r_tot == r_hdr && r_rat == r_hdr && r_com == r_hdr) ? "PASS (0px)" : "FAIL");
+    printf("  [DLL Pop   | %-14s] col6 right_x: hdr=%d tot=%d rat=%d com=%d eliteBG_x=%d/%d -> %s\n",
+           label.c_str(), r_hdr, r_tot, r_rat, r_com, actual_elite_x, expected_elite_x,
+           (r_tot == r_hdr && r_rat == r_hdr && r_com == r_hdr && actual_elite_x == expected_elite_x) ? "PASS (0px)" : "FAIL");
     fflush(stdout);
     assert(r_tot == r_hdr && r_rat == r_hdr && r_com == r_hdr);
 }

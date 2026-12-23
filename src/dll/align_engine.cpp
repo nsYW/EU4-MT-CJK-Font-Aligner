@@ -38,7 +38,7 @@ const std::unordered_map<std::string, int>& KnownSpriteWidths() {
         {"mod_pop_BG", 61}, {"mod_pop_NO", 61}, {"mod_pop_CL", 61},
         {"mod_pop_needs", 28}, {"mod_pop_thousands_small", 27}, {"mod_pop_thousands", 25},
         {"mod_pop_percentage2", 27}, {"mod_pop_percentage1", 25},
-        {"mod_pop_income", 25}, {"mod_pop_spending", 25},
+        {"mod_pop_income", 25}, {"mod_pop_spending", 25}, {"mod_pop_eliteBG", 195},
         {"mod_infra_rural", 88}, {"mod_infra_city", 88}, {"mod_infra_sea", 88},
         {"mod_sub_total", 88}, {"mod_sub_resources", 88}, {"mod_sub_districts", 88},
     };
@@ -439,6 +439,9 @@ bool AlignPopPanels(std::vector<std::string>& lines, const IFontMetrics& fm, std
     };
     int hdr_idx = -1;
     std::vector<int> col_right_x; // right-aligned number target X for each portrait column
+    constexpr int kPortraitRightInset = 4; // gold divider bar sits at x=59..60 in 61px portrait; 57 leaves clean 2px margin
+    int bg_left_x = -1;
+    int cl_right_x = -1;
 
     for (size_t li = 0; li < lines.size(); ++li) {
         if (lines[li].find("mod_pop_") == std::string::npos) continue;
@@ -447,6 +450,7 @@ bool AlignPopPanels(std::vector<std::string>& lines, const IFontMetrics& fm, std
         int x = 0;
         size_t i = 0;
         std::vector<int> found_r;
+        int cur_bg_l = -1, cur_cl_r = -1;
         while (i < h.size()) {
             unsigned char c = static_cast<unsigned char>(h[i]);
             if (c == BYTE_SECTION && i + 1 < h.size()) {
@@ -458,10 +462,13 @@ bool AlignPopPanels(std::vector<std::string>& lines, const IFontMetrics& fm, std
                 if (j != std::string::npos) {
                     std::string sp = h.substr(i + 1, j - i - 1);
                     int sw = GetSpriteWidth(sp);
+                    int sp_start = x;
                     x += sw;
                     for (const char* pn : kPortraits) {
                         if (sp == pn) {
-                            found_r.push_back(x - 7); // 7px left of portrait vertical gold line
+                            found_r.push_back(x - kPortraitRightInset);
+                            if (sp == "mod_pop_BG") cur_bg_l = sp_start;
+                            if (sp == "mod_pop_CL") cur_cl_r = x;
                             break;
                         }
                     }
@@ -475,6 +482,8 @@ bool AlignPopPanels(std::vector<std::string>& lines, const IFontMetrics& fm, std
         if (!found_r.empty()) {
             hdr_idx = static_cast<int>(li);
             col_right_x = std::move(found_r);
+            bg_left_x = cur_bg_l;
+            cl_right_x = cur_cl_r;
             break;
         }
     }
@@ -547,21 +556,49 @@ bool AlignPopPanels(std::vector<std::string>& lines, const IFontMetrics& fm, std
             if (pnames.size() == ncols) {
                 std::string new_hdr = MakeSpacer(lead_px);
                 col_right_x.clear();
+                bg_left_x = -1;
+                cl_right_x = -1;
                 int x = lead_px;
                 for (size_t c = 0; c < ncols; ++c) {
                     if (c > 0) {
                         new_hdr += MakeSpacer(new_gap);
                         x += new_gap;
                     }
+                    int sp_start = x;
                     new_hdr += MakeSprite(pnames[c]);
                     x += 61;
-                    col_right_x.push_back(x - 7);
+                    col_right_x.push_back(x - kPortraitRightInset);
+                    if (pnames[c] == "mod_pop_BG") bg_left_x = sp_start;
+                    if (pnames[c] == "mod_pop_CL") cl_right_x = x;
                 }
                 lines[static_cast<size_t>(hdr_idx)] = std::move(new_hdr);
                 modified = true;
             }
         }
         (void)new_pitch;
+    }
+
+    // Dynamically realign standalone £mod_pop_eliteBG£ backdrop lines to the actual Burghers..Clergy span
+    // (fixes offset when font space != 4px shifts the 22-space header or when the header is widened!)
+    if (bg_left_x >= 0 && cl_right_x > bg_left_x) {
+        const std::string elite_tok = MakeSprite("mod_pop_eliteBG");
+        int eff_pitch = (ncols >= 2) ? (col_right_x[1] - col_right_x[0]) : 66;
+        int eff_gap = (eff_pitch > 61) ? (eff_pitch - 61) : 5;
+        int span_left = (bg_left_x > eff_gap) ? (bg_left_x - eff_gap) : 0;
+        int elite_w = GetSpriteWidth("mod_pop_eliteBG"); // 195px
+        int elite_x = (span_left + cl_right_x - elite_w) / 2;
+        if (elite_x < 0) elite_x = 0;
+        for (size_t li = static_cast<size_t>(hdr_idx) + 1; li < lines.size(); ++li) {
+            size_t ep = lines[li].find(elite_tok);
+            if (ep == std::string::npos) continue;
+            std::string trail = lines[li].substr(ep + elite_tok.size());
+            std::string rebuilt = MakeSpacer(elite_x) + elite_tok + trail;
+            if (rebuilt != lines[li]) {
+                lines[li] = std::move(rebuilt);
+                modified = true;
+            }
+            handled[li] = true;
+        }
     }
 
     // Align every numeric data line after hdr_idx
